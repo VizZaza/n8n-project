@@ -1,0 +1,26 @@
+{
+  email {$ACME_EMAIL}
+}
+
+# n8n
+n8n.{$BASE_DOMAIN} {
+  encode gzip
+  reverse_proxy n8n:5678
+}
+
+# Backend API
+api.{$BASE_DOMAIN} {
+  encode gzip
+  reverse_proxy backend:3001
+}
+
+# Frontend
+app.{$BASE_DOMAIN} {
+  encode gzip
+  reverse_proxy frontend:3000
+}
+
+# Optional alias -> app
+quanghuy.{$BASE_DOMAIN} {
+  redir https://app.{$BASE_DOMAIN}{uri}
+}

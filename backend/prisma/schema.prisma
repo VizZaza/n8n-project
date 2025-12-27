@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id         String   @id @default(cuid())
+  sku        String   @unique
+  name       String
+  unit       String   @default("pcs")
+  costPrice  Float    @default(0)
+  sellPrice  Float    @default(0)
+  stockQty   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  saleItems  SaleItem[]
+}
+
+model Sale {
+  id         String     @id @default(cuid())
+  code       String     @unique
+  note       String?
+  total      Float      @default(0)
+  createdAt  DateTime   @default(now())
+
+  items      SaleItem[]
+}
+
+model SaleItem {
+  id         String   @id @default(cuid())
+  saleId     String
+  productId  String
+  qty        Int
+  unitPrice  Float
+  lineTotal  Float
+
+  sale       Sale      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product    Product   @relation(fields: [productId], references: [id])
+}
+
+model ReportSnapshot {
+  id         String   @id @default(cuid())
+  date       DateTime @unique
+  payload    Json
+  createdAt  DateTime @default(now())
+}

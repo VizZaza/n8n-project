@@ -1,0 +1,169 @@
+{
+  "name": "01 - Daily Revenue Digest (Chart + AI + Email)",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyDay",
+              "hour": 23,
+              "minute": 55
+            }
+          ]
+        }
+      },
+      "id": "cron1",
+      "name": "Every day 23:55",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.n8nfreetesst.space/reports/daily",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "http1",
+      "name": "Get Daily Report (API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = items[0].json;\nconst labels = (d.series14||[]).map(x=>x.date);\nconst values = (d.series14||[]).map(x=>x.revenue);\nconst chart = {type:'line',data:{labels,datasets:[{label:'Revenue',data:values}]}};\nitems[0].json.chartUrl = `https://quickchart.io/chart?width=800&height=300&format=png&c=${encodeURIComponent(JSON.stringify(chart))}`;\nreturn items;"
+      },
+      "id": "code1",
+      "name": "Build Chart URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "timeout": 120000
+        },
+        "headerParametersJson": "{\"Authorization\":\"Bearer {{$env.OPENAI_API_KEY}}\",\"Content-Type\":\"application/json\"}",
+        "bodyParametersJson": "={\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"B\u1ea1n l\u00e0 tr\u1ee3 l\u00fd ph\u00e2n t\u00edch doanh thu b\u00e1n l\u1ebb. Tr\u1ea3 l\u1eddi ti\u1ebfng Vi\u1ec7t, s\u00fac t\u00edch, g\u1ea1ch \u0111\u1ea7u d\u00f2ng.\"},{\"role\":\"user\",\"content\":\"T\u00f3m t\u1eaft b\u00e1o c\u00e1o doanh thu ng\u00e0y {{$json.date}}; \u0111\u01b0a ra 3 insight + 3 h\u00e0nh \u0111\u1ed9ng. D\u1eef li\u1ec7u: {{JSON.stringify($json)}}\"}],\"temperature\":0.3}"
+      },
+      "id": "http2",
+      "name": "AI Summary (OpenAI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const report = $items('Get Daily Report (API)')[0].json;\nconst ai = items[0].json?.choices?.[0]?.message?.content || 'AI not configured.';\nreturn [{json:{report, ai}}];"
+      },
+      "id": "code2",
+      "name": "Compose Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.n8nfreetesst.space/email/daily-report",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "timeout": 120000
+        },
+        "bodyParametersJson": "={\"date\":\"{{$json.report.date}}\",\"report\":{{$json.report}},\"chartUrl\":\"{{$items('Build Chart URL')[0].json.chartUrl}}\",\"ai\":\"{{$json.ai}}\"}"
+      },
+      "id": "http3",
+      "name": "Send Email (Backend SMTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every day 23:55": {
+      "main": [
+        [
+          {
+            "node": "Get Daily Report (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Daily Report (API)": {
+      "main": [
+        [
+          {
+            "node": "Build Chart URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Chart URL": {
+      "main": [
+        [
+          {
+            "node": "AI Summary (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Summary (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Compose Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Payload": {
+      "main": [
+        [
+          {
+            "node": "Send Email (Backend SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "versionId": "1"
+}

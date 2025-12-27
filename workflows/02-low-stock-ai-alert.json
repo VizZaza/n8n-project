@@ -1,0 +1,178 @@
+{
+  "name": "02 - Low Stock Alert (AI reorder + Email)",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyDay",
+              "hour": 8,
+              "minute": 0
+            }
+          ]
+        }
+      },
+      "id": "cron2",
+      "name": "Every day 08:00",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        260,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.n8nfreetesst.space/inventory/low-stock?threshold=10",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "http4",
+      "name": "Get Low Stock (API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.items.length}}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "if1",
+      "name": "If any low-stock",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        760,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "timeout": 120000
+        },
+        "headerParametersJson": "{\"Authorization\":\"Bearer {{$env.OPENAI_API_KEY}}\",\"Content-Type\":\"application/json\"}",
+        "bodyParametersJson": "={\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"system\",\"content\":\"B\u1ea1n l\u00e0 tr\u1ee3 l\u00fd qu\u1ea3n l\u00fd h\u00e0ng t\u1ed3n kho. Tr\u1ea3 l\u1eddi ti\u1ebfng Vi\u1ec7t.\"},{\"role\":\"user\",\"content\":\"Danh s\u00e1ch s\u1eafp h\u1ebft h\u00e0ng (\u226410). H\u00e3y \u0111\u1ec1 xu\u1ea5t s\u1ed1 l\u01b0\u1ee3ng nh\u1eadp l\u1ea1i + \u01b0u ti\u00ean + l\u00fd do. D\u1eef li\u1ec7u: {{JSON.stringify($json.items)}}\"}],\"temperature\":0.3}"
+      },
+      "id": "http5",
+      "name": "AI Reorder Suggestion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const low = $items('Get Low Stock (API)')[0].json;\nconst ai = items[0].json?.choices?.[0]?.message?.content || 'AI not configured.';\nreturn [{json:{threshold: low.threshold, items: low.items, ai}}];"
+      },
+      "id": "code3",
+      "name": "Compose Email Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.n8nfreetesst.space/email/low-stock",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "timeout": 120000
+        },
+        "bodyParametersJson": "={\"threshold\":\"{{$json.threshold}}\",\"ai\":\"{{$json.ai}}\"}"
+      },
+      "id": "http6",
+      "name": "Send Email (Backend SMTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        440
+      ]
+    }
+  ],
+  "connections": {
+    "Every day 08:00": {
+      "main": [
+        [
+          {
+            "node": "Get Low Stock (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Low Stock (API)": {
+      "main": [
+        [
+          {
+            "node": "If any low-stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If any low-stock": {
+      "main": [
+        [
+          {
+            "node": "AI Reorder Suggestion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "AI Reorder Suggestion": {
+      "main": [
+        [
+          {
+            "node": "Compose Email Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Email Payload": {
+      "main": [
+        [
+          {
+            "node": "Send Email (Backend SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "versionId": "1"
+}
